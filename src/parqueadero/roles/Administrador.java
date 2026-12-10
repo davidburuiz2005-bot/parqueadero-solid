@@ -1,30 +1,28 @@
 package parqueadero.roles;
 
-import parqueadero.servicio.ParqueaderoService;
-
 public class Administrador implements OperacionesAdministracion {
 
     private final String nombre;
-    private final ParqueaderoService servicio;
+    private final OperacionesAdministracion operacionesAdministracion;
 
-    public Administrador(String nombre, ParqueaderoService servicio) {
+    public Administrador(String nombre, OperacionesAdministracion operacionesAdministracion) {
         this.nombre = nombre;
-        this.servicio = servicio;
+        this.operacionesAdministracion = operacionesAdministracion;
     }
 
     @Override
     public void cerrarCaja() {
-        servicio.cerrarCaja();
+        operacionesAdministracion.cerrarCaja();
     }
 
     @Override
     public void generarReporteMensual() {
-        servicio.generarReporteMensual();
+        operacionesAdministracion.generarReporteMensual();
     }
 
     @Override
     public void enviarCorreoPromocional(String mensaje) {
-        servicio.enviarCorreoPromocional(mensaje);
+        operacionesAdministracion.enviarCorreoPromocional(mensaje);
     }
 
     public String getNombre() {

@@ -5,40 +5,44 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import parqueadero.impresion.ImpresoraConsola;
+
 import parqueadero.impresion.ImpresoraParqueadero;
 import parqueadero.modelo.Cliente;
 import parqueadero.modelo.Registro;
 import parqueadero.modelo.TipoVehiculo;
 import parqueadero.modelo.Vehiculo;
-import parqueadero.notificacion.NotificadorCorreo;
+import parqueadero.notificacion.Notificador;
 import parqueadero.pago.MedioPago;
-import parqueadero.pago.PagoEfectivo;
-import parqueadero.pago.PagoNequi;
-import parqueadero.pago.PagoTarjeta;
 import parqueadero.pago.ResultadoPago;
-import parqueadero.repositorio.RepositorioMemoria;
+import parqueadero.repositorio.RepositorioRegistros;
+import parqueadero.roles.OperacionesAdministracion;
+import parqueadero.roles.OperacionesTaquilla;
 
-public class ParqueaderoService {
+public class ParqueaderoService implements OperacionesTaquilla, OperacionesAdministracion {
 
-    private RepositorioMemoria repositorio = new RepositorioMemoria();
-    private NotificadorCorreo notificador = new NotificadorCorreo();
-    private ImpresoraParqueadero impresora = new ImpresoraConsola();
-    private CalculadoraTarifa calculadoraTarifa = new CalculadoraTarifa();
+    private final RepositorioRegistros repositorio;
+    private final Notificador notificador;
+    private final ImpresoraParqueadero impresora;
+    private final CalculadoraTarifa calculadoraTarifa;
+    private final List<TipoVehiculo> tiposVehiculo;
+    private final List<MedioPago> mediosPago;
 
-    private final List<TipoVehiculo> tiposVehiculo = new ArrayList<>();
-    private final List<MedioPago> mediosPago = new ArrayList<>();
-
-    public ParqueaderoService() {
-        tiposVehiculo.add(new TipoVehiculo("CARRO", "Carros", 2, 4000));
-        tiposVehiculo.add(new TipoVehiculo("MOTO", "Motos", 3, 2000));
-        tiposVehiculo.add(new TipoVehiculo("BICICLETA", "Bicicletas", 5, 500));
-
-        mediosPago.add(new PagoEfectivo());
-        mediosPago.add(new PagoTarjeta());
-        mediosPago.add(new PagoNequi());
+    public ParqueaderoService(
+            RepositorioRegistros repositorio,
+            Notificador notificador,
+            ImpresoraParqueadero impresora,
+            CalculadoraTarifa calculadoraTarifa,
+            List<TipoVehiculo> tiposVehiculo,
+            List<MedioPago> mediosPago) {
+        this.repositorio = repositorio;
+        this.notificador = notificador;
+        this.impresora = impresora;
+        this.calculadoraTarifa = calculadoraTarifa;
+        this.tiposVehiculo = new ArrayList<>(tiposVehiculo);
+        this.mediosPago = new ArrayList<>(mediosPago);
     }
 
+    @Override
     public void registrarEntrada(Vehiculo vehiculo, Cliente cliente, LocalDateTime hora) {
         String identificador = vehiculo.getIdentificador();
         TipoVehiculo tipoConfig = buscarTipoVehiculo(vehiculo.getTipo());
@@ -57,6 +61,7 @@ public class ParqueaderoService {
         impresora.imprimirTiqueteEntrada(registro);
     }
 
+    @Override
     public void registrarSalida(String identificador, LocalDateTime hora, String codigoMedioPago) {
         Registro registro = repositorio.buscarActivo(identificador);
         if (registro == null) {
@@ -94,6 +99,7 @@ public class ParqueaderoService {
         impresora.imprimirSaltoLinea();
     }
 
+    @Override
     public void cerrarCaja() {
         double total = 0;
         for (MedioPago medio : mediosPago) {
@@ -105,6 +111,7 @@ public class ParqueaderoService {
         }
     }
 
+    @Override
     public void generarReporteMensual() {
         Map<String, Integer> conteoPorCategoria = new LinkedHashMap<>();
         for (TipoVehiculo tipo : tiposVehiculo) {
@@ -125,6 +132,7 @@ public class ParqueaderoService {
         impresora.imprimirReporteMensual(conteoPorCategoria, ingresos);
     }
 
+    @Override
     public void enviarCorreoPromocional(String mensaje) {
         for (Registro r : repositorio.listar()) {
             if (r.getCliente().getCorreo() != null) {
@@ -152,4 +160,3 @@ public class ParqueaderoService {
         return null;
     }
 }
-

@@ -1,20 +1,55 @@
 package parqueadero.app;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
+import parqueadero.impresion.ImpresoraConsola;
+import parqueadero.impresion.ImpresoraParqueadero;
 import parqueadero.modelo.Bicicleta;
 import parqueadero.modelo.Carro;
 import parqueadero.modelo.Cliente;
 import parqueadero.modelo.ClienteMensualidad;
 import parqueadero.modelo.Moto;
+import parqueadero.modelo.TipoVehiculo;
+import parqueadero.notificacion.Notificador;
+import parqueadero.notificacion.NotificadorCorreo;
+import parqueadero.pago.MedioPago;
+import parqueadero.pago.PagoEfectivo;
+import parqueadero.pago.PagoNequi;
+import parqueadero.pago.PagoTarjeta;
+import parqueadero.repositorio.RepositorioMemoria;
+import parqueadero.repositorio.RepositorioRegistros;
 import parqueadero.roles.Administrador;
 import parqueadero.roles.Taquillero;
+import parqueadero.servicio.CalculadoraTarifa;
 import parqueadero.servicio.ParqueaderoService;
 
 public class Main {
 
     public static void main(String[] args) {
-        ParqueaderoService servicio = new ParqueaderoService();
+        RepositorioRegistros repositorio = new RepositorioMemoria();
+        Notificador notificador = new NotificadorCorreo();
+        ImpresoraParqueadero impresora = new ImpresoraConsola();
+        CalculadoraTarifa calculadoraTarifa = new CalculadoraTarifa();
+
+        List<TipoVehiculo> tiposVehiculo = List.of(
+                new TipoVehiculo("CARRO", "Carros", 2, 4000),
+                new TipoVehiculo("MOTO", "Motos", 3, 2000),
+                new TipoVehiculo("BICICLETA", "Bicicletas", 5, 500));
+
+        List<MedioPago> mediosPago = List.of(
+                new PagoEfectivo(),
+                new PagoTarjeta(),
+                new PagoNequi());
+
+        ParqueaderoService servicio = new ParqueaderoService(
+                repositorio,
+                notificador,
+                impresora,
+                calculadoraTarifa,
+                tiposVehiculo,
+                mediosPago);
+
         Taquillero taquillero = new Taquillero("Pedro", servicio);
         Administrador administrador = new Administrador("Laura", servicio);
 
