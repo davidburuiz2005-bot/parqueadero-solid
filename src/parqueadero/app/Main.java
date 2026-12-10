@@ -38,11 +38,12 @@ public class Main {
                 new TipoVehiculo("BICICLETA", "Bicicletas", 5, 500),
                 new TipoVehiculo("CAMIONETA", "Camionetas", 1, 5000));
 
-
         List<MedioPago> mediosPago = List.of(
                 new PagoEfectivo(),
                 new PagoTarjeta(),
-                new PagoNequi());
+                new PagoNequi(),
+                new PagoDaviplata());
+
 
         ParqueaderoService servicio = new ParqueaderoService(
                 repositorio,
