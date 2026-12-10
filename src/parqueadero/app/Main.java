@@ -32,10 +32,12 @@ public class Main {
         ImpresoraParqueadero impresora = new ImpresoraConsola();
         CalculadoraTarifa calculadoraTarifa = new CalculadoraTarifa();
 
-        List<TipoVehiculo> tiposVehiculo = List.of(
+                List<TipoVehiculo> tiposVehiculo = List.of(
                 new TipoVehiculo("CARRO", "Carros", 2, 4000),
                 new TipoVehiculo("MOTO", "Motos", 3, 2000),
-                new TipoVehiculo("BICICLETA", "Bicicletas", 5, 500));
+                new TipoVehiculo("BICICLETA", "Bicicletas", 5, 500),
+                new TipoVehiculo("CAMIONETA", "Camionetas", 1, 5000));
+
 
         List<MedioPago> mediosPago = List.of(
                 new PagoEfectivo(),
