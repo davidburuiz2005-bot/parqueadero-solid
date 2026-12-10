@@ -1,12 +1,9 @@
 package parqueadero.servicio;
 
 import java.time.LocalDateTime;
-import parqueadero.impresion.FormateadorMoneda;
 import parqueadero.impresion.ImpresoraConsola;
 import parqueadero.impresion.ImpresoraParqueadero;
-import parqueadero.modelo.Bicicleta;
 import parqueadero.modelo.Cliente;
-import parqueadero.modelo.ClienteMensualidad;
 import parqueadero.modelo.Registro;
 import parqueadero.modelo.Vehiculo;
 import parqueadero.notificacion.NotificadorCorreo;
@@ -25,12 +22,7 @@ public class ParqueaderoService {
     private int consecutivoNequi = 1000;
 
     public void registrarEntrada(Vehiculo vehiculo, Cliente cliente, LocalDateTime hora) {
-        String identificador;
-        if (vehiculo instanceof Bicicleta) {
-            identificador = ((Bicicleta) vehiculo).getCodigoFicha();
-        } else {
-            identificador = vehiculo.getPlaca();
-        }
+        String identificador = vehiculo.getIdentificador();
 
         int cupos;
         switch (vehiculo.getTipo()) {
@@ -67,24 +59,18 @@ public class ParqueaderoService {
 
         long horas = calculadoraTarifa.calcularHorasCobrables(registro.getHoraEntrada(), hora);
 
-        double valor;
+        double valorBase;
         if (registro.getTipo().equals("CARRO")) {
-            valor = calculadoraTarifa.calcularValorBase(horas, 4000);
+            valorBase = calculadoraTarifa.calcularValorBase(horas, 4000);
         } else if (registro.getTipo().equals("MOTO")) {
-            valor = calculadoraTarifa.calcularValorBase(horas, 2000);
+            valorBase = calculadoraTarifa.calcularValorBase(horas, 2000);
         } else if (registro.getTipo().equals("BICICLETA")) {
-            valor = calculadoraTarifa.calcularValorBase(horas, 500);
+            valorBase = calculadoraTarifa.calcularValorBase(horas, 500);
         } else {
-            valor = 0;
+            valorBase = 0;
         }
 
-        if (registro.getCliente().isEstudiante()) {
-            valor = valor - (valor * 0.10);
-        }
-
-        if (registro.getCliente() instanceof ClienteMensualidad) {
-            valor = 0;
-        }
+        double valor = registro.getCliente().calcularValorAPagar(valorBase);
 
         String referencia = "";
         switch (medioPago) {
@@ -105,16 +91,10 @@ public class ParqueaderoService {
                 return;
         }
 
-        if (!(registro.getCliente() instanceof ClienteMensualidad)) {
-            registro.getCliente().pagar(valor);
-        }
-
+        registro.getCliente().pagar(valor);
         registro.cerrar(hora, valor, medioPago);
 
-        String valorTexto = (registro.getCliente() instanceof ClienteMensualidad)
-                ? "Mensualidad"
-                : FormateadorMoneda.formatear(valor);
-
+        String valorTexto = registro.getCliente().formatearValorTiquete(valor);
         impresora.imprimirTiqueteSalida(registro, hora, horas, valorTexto, medioPago, referencia);
 
         if (registro.getCliente().getCorreo() != null) {
@@ -161,3 +141,4 @@ public class ParqueaderoService {
         impresora.imprimirSaltoLinea();
     }
 }
+

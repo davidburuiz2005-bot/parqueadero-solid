@@ -1,11 +1,13 @@
 package parqueadero.modelo;
 
+import parqueadero.impresion.FormateadorMoneda;
+
 public class Cliente {
 
-    protected String nombre;
-    protected String correo;
-    protected boolean estudiante;
-    protected double totalPagado;
+    private final String nombre;
+    private final String correo;
+    private final boolean estudiante;
+    private double totalPagado;
 
     public Cliente(String nombre, String correo, boolean estudiante) {
         this.nombre = nombre;
@@ -13,8 +15,19 @@ public class Cliente {
         this.estudiante = estudiante;
     }
 
+    public double calcularValorAPagar(double valorBase) {
+        if (estudiante) {
+            return valorBase - (valorBase * 0.10);
+        }
+        return valorBase;
+    }
+
     public void pagar(double valor) {
         totalPagado = totalPagado + valor;
+    }
+
+    public String formatearValorTiquete(double valorFinal) {
+        return FormateadorMoneda.formatear(valorFinal);
     }
 
     public String getNombre() {
