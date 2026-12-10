@@ -2,12 +2,11 @@ package parqueadero.repositorio;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import parqueadero.modelo.Registro;
 
 public class RepositorioMemoria {
 
-    private List<Registro> registros = new ArrayList<>();
+    private final List<Registro> registros = new ArrayList<>();
 
     public void guardar(Registro registro) {
         registros.add(registro);
@@ -15,7 +14,7 @@ public class RepositorioMemoria {
 
     public Registro buscarActivo(String identificador) {
         for (Registro r : registros) {
-            if (r.identificador.equals(identificador) && r.activo) {
+            if (r.getIdentificador().equals(identificador) && r.isActivo()) {
                 return r;
             }
         }
@@ -25,7 +24,7 @@ public class RepositorioMemoria {
     public int contarActivosPorTipo(String tipo) {
         int cantidad = 0;
         for (Registro r : registros) {
-            if (r.tipo.equals(tipo) && r.activo) {
+            if (r.getTipo().equals(tipo) && r.isActivo()) {
                 cantidad++;
             }
         }
@@ -36,3 +35,4 @@ public class RepositorioMemoria {
         return registros;
     }
 }
+
