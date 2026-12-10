@@ -1,8 +1,10 @@
 package parqueadero.impresion;
 
 import java.time.LocalDateTime;
-
+import java.util.List;
+import java.util.Map;
 import parqueadero.modelo.Registro;
+import parqueadero.pago.MedioPago;
 
 public class ImpresoraConsola implements ImpresoraParqueadero {
 
@@ -63,22 +65,24 @@ public class ImpresoraConsola implements ImpresoraParqueadero {
     }
 
     @Override
-    public void imprimirCierreCaja(double totalEfectivo, double totalTarjeta, double totalNequi, double total) {
+    public void imprimirCierreCaja(List<MedioPago> mediosPago, double total) {
         System.out.println("======= CIERRE DE CAJA =======");
-        System.out.println("Efectivo: " + FormateadorMoneda.formatear(totalEfectivo));
-        System.out.println("Tarjeta:  " + FormateadorMoneda.formatear(totalTarjeta));
-        System.out.println("Nequi:    " + FormateadorMoneda.formatear(totalNequi));
+        for (MedioPago medio : mediosPago) {
+            String etiqueta = String.format("%-9s", medio.getEtiquetaCierre() + ":");
+            System.out.println(etiqueta + " " + FormateadorMoneda.formatear(medio.getTotalRecaudado()));
+        }
         System.out.println("Total:    " + FormateadorMoneda.formatear(total));
         System.out.println("==============================");
         System.out.println();
     }
 
     @Override
-    public void imprimirReporteMensual(int carros, int motos, int bicicletas, double ingresos) {
+    public void imprimirReporteMensual(Map<String, Integer> conteoPorCategoria, double ingresos) {
         System.out.println("====== REPORTE MENSUAL =======");
-        System.out.println("Carros:     " + carros);
-        System.out.println("Motos:      " + motos);
-        System.out.println("Bicicletas: " + bicicletas);
+        for (Map.Entry<String, Integer> entry : conteoPorCategoria.entrySet()) {
+            String etiqueta = String.format("%-11s", entry.getKey() + ":");
+            System.out.println(etiqueta + " " + entry.getValue());
+        }
         System.out.println("Ingresos:   " + FormateadorMoneda.formatear(ingresos));
         System.out.println("==============================");
         System.out.println();

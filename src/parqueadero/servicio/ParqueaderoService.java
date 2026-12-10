@@ -1,12 +1,22 @@
 package parqueadero.servicio;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import parqueadero.impresion.ImpresoraConsola;
 import parqueadero.impresion.ImpresoraParqueadero;
 import parqueadero.modelo.Cliente;
 import parqueadero.modelo.Registro;
+import parqueadero.modelo.TipoVehiculo;
 import parqueadero.modelo.Vehiculo;
 import parqueadero.notificacion.NotificadorCorreo;
+import parqueadero.pago.MedioPago;
+import parqueadero.pago.PagoEfectivo;
+import parqueadero.pago.PagoNequi;
+import parqueadero.pago.PagoTarjeta;
+import parqueadero.pago.ResultadoPago;
 import parqueadero.repositorio.RepositorioMemoria;
 
 public class ParqueaderoService {
@@ -16,31 +26,28 @@ public class ParqueaderoService {
     private ImpresoraParqueadero impresora = new ImpresoraConsola();
     private CalculadoraTarifa calculadoraTarifa = new CalculadoraTarifa();
 
-    private double totalEfectivo = 0;
-    private double totalTarjeta = 0;
-    private double totalNequi = 0;
-    private int consecutivoNequi = 1000;
+    private final List<TipoVehiculo> tiposVehiculo = new ArrayList<>();
+    private final List<MedioPago> mediosPago = new ArrayList<>();
+
+    public ParqueaderoService() {
+        tiposVehiculo.add(new TipoVehiculo("CARRO", "Carros", 2, 4000));
+        tiposVehiculo.add(new TipoVehiculo("MOTO", "Motos", 3, 2000));
+        tiposVehiculo.add(new TipoVehiculo("BICICLETA", "Bicicletas", 5, 500));
+
+        mediosPago.add(new PagoEfectivo());
+        mediosPago.add(new PagoTarjeta());
+        mediosPago.add(new PagoNequi());
+    }
 
     public void registrarEntrada(Vehiculo vehiculo, Cliente cliente, LocalDateTime hora) {
         String identificador = vehiculo.getIdentificador();
-
-        int cupos;
-        switch (vehiculo.getTipo()) {
-            case "CARRO":
-                cupos = 2;
-                break;
-            case "MOTO":
-                cupos = 3;
-                break;
-            case "BICICLETA":
-                cupos = 5;
-                break;
-            default:
-                impresora.imprimirTipoVehiculoNoSoportado(vehiculo.getTipo());
-                return;
+        TipoVehiculo tipoConfig = buscarTipoVehiculo(vehiculo.getTipo());
+        if (tipoConfig == null) {
+            impresora.imprimirTipoVehiculoNoSoportado(vehiculo.getTipo());
+            return;
         }
 
-        if (repositorio.contarActivosPorTipo(vehiculo.getTipo()) >= cupos) {
+        if (repositorio.contarActivosPorTipo(vehiculo.getTipo()) >= tipoConfig.getCupoMaximo()) {
             impresora.imprimirSinCupo(vehiculo.getTipo(), identificador);
             return;
         }
@@ -50,52 +57,35 @@ public class ParqueaderoService {
         impresora.imprimirTiqueteEntrada(registro);
     }
 
-    public void registrarSalida(String identificador, LocalDateTime hora, String medioPago) {
+    public void registrarSalida(String identificador, LocalDateTime hora, String codigoMedioPago) {
         Registro registro = repositorio.buscarActivo(identificador);
         if (registro == null) {
             impresora.imprimirVehiculoNoEncontrado(identificador);
             return;
         }
 
+        MedioPago medioPago = buscarMedioPago(codigoMedioPago);
+        if (medioPago == null) {
+            impresora.imprimirMedioPagoNoValido(codigoMedioPago);
+            return;
+        }
+
+        TipoVehiculo tipoConfig = buscarTipoVehiculo(registro.getTipo());
+        double tarifaHora = (tipoConfig != null) ? tipoConfig.getTarifaPorHora() : 0;
+
         long horas = calculadoraTarifa.calcularHorasCobrables(registro.getHoraEntrada(), hora);
+        double valorBase = calculadoraTarifa.calcularValorBase(horas, tarifaHora);
+        double valorConDescuento = registro.getCliente().calcularValorAPagar(valorBase);
 
-        double valorBase;
-        if (registro.getTipo().equals("CARRO")) {
-            valorBase = calculadoraTarifa.calcularValorBase(horas, 4000);
-        } else if (registro.getTipo().equals("MOTO")) {
-            valorBase = calculadoraTarifa.calcularValorBase(horas, 2000);
-        } else if (registro.getTipo().equals("BICICLETA")) {
-            valorBase = calculadoraTarifa.calcularValorBase(horas, 500);
-        } else {
-            valorBase = 0;
-        }
+        ResultadoPago resultadoPago = medioPago.procesar(valorConDescuento);
+        double valorFinal = resultadoPago.getValorFinal();
 
-        double valor = registro.getCliente().calcularValorAPagar(valorBase);
+        registro.getCliente().pagar(valorFinal);
+        registro.cerrar(hora, valorFinal, codigoMedioPago);
 
-        String referencia = "";
-        switch (medioPago) {
-            case "EFECTIVO":
-                totalEfectivo = totalEfectivo + valor;
-                break;
-            case "TARJETA":
-                valor = valor + (valor * 0.03);
-                totalTarjeta = totalTarjeta + valor;
-                break;
-            case "NEQUI":
-                consecutivoNequi++;
-                referencia = "NEQUI-" + consecutivoNequi;
-                totalNequi = totalNequi + valor;
-                break;
-            default:
-                impresora.imprimirMedioPagoNoValido(medioPago);
-                return;
-        }
-
-        registro.getCliente().pagar(valor);
-        registro.cerrar(hora, valor, medioPago);
-
-        String valorTexto = registro.getCliente().formatearValorTiquete(valor);
-        impresora.imprimirTiqueteSalida(registro, hora, horas, valorTexto, medioPago, referencia);
+        String valorTexto = registro.getCliente().formatearValorTiquete(valorFinal);
+        impresora.imprimirTiqueteSalida(registro, hora, horas, valorTexto, codigoMedioPago,
+                resultadoPago.getReferencia());
 
         if (registro.getCliente().getCorreo() != null) {
             notificador.enviar(registro.getCliente().getCorreo(), "Salida registrada",
@@ -105,31 +95,34 @@ public class ParqueaderoService {
     }
 
     public void cerrarCaja() {
-        double total = totalEfectivo + totalTarjeta + totalNequi;
-        impresora.imprimirCierreCaja(totalEfectivo, totalTarjeta, totalNequi, total);
-        totalEfectivo = 0;
-        totalTarjeta = 0;
-        totalNequi = 0;
+        double total = 0;
+        for (MedioPago medio : mediosPago) {
+            total += medio.getTotalRecaudado();
+        }
+        impresora.imprimirCierreCaja(mediosPago, total);
+        for (MedioPago medio : mediosPago) {
+            medio.reiniciarTotal();
+        }
     }
 
     public void generarReporteMensual() {
-        int carros = 0;
-        int motos = 0;
-        int bicicletas = 0;
+        Map<String, Integer> conteoPorCategoria = new LinkedHashMap<>();
+        for (TipoVehiculo tipo : tiposVehiculo) {
+            conteoPorCategoria.put(tipo.getNombrePlural(), 0);
+        }
+
         double ingresos = 0;
         for (Registro r : repositorio.listar()) {
-            if (r.getTipo().equals("CARRO")) {
-                carros++;
-            } else if (r.getTipo().equals("MOTO")) {
-                motos++;
-            } else if (r.getTipo().equals("BICICLETA")) {
-                bicicletas++;
+            TipoVehiculo tipo = buscarTipoVehiculo(r.getTipo());
+            if (tipo != null) {
+                String categoria = tipo.getNombrePlural();
+                conteoPorCategoria.put(categoria, conteoPorCategoria.get(categoria) + 1);
             }
             if (!r.isActivo()) {
-                ingresos = ingresos + r.getValor();
+                ingresos += r.getValor();
             }
         }
-        impresora.imprimirReporteMensual(carros, motos, bicicletas, ingresos);
+        impresora.imprimirReporteMensual(conteoPorCategoria, ingresos);
     }
 
     public void enviarCorreoPromocional(String mensaje) {
@@ -139,6 +132,24 @@ public class ParqueaderoService {
             }
         }
         impresora.imprimirSaltoLinea();
+    }
+
+    private TipoVehiculo buscarTipoVehiculo(String codigo) {
+        for (TipoVehiculo tipo : tiposVehiculo) {
+            if (tipo.getCodigo().equals(codigo)) {
+                return tipo;
+            }
+        }
+        return null;
+    }
+
+    private MedioPago buscarMedioPago(String codigo) {
+        for (MedioPago medio : mediosPago) {
+            if (medio.getCodigo().equals(codigo)) {
+                return medio;
+            }
+        }
+        return null;
     }
 }
 

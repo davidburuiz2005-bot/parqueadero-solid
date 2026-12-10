@@ -1,8 +1,10 @@
 package parqueadero.impresion;
 
 import java.time.LocalDateTime;
-
+import java.util.List;
+import java.util.Map;
 import parqueadero.modelo.Registro;
+import parqueadero.pago.MedioPago;
 
 public interface ImpresoraParqueadero {
 
@@ -19,9 +21,9 @@ public interface ImpresoraParqueadero {
 
     void imprimirMedioPagoNoValido(String medioPago);
 
-    void imprimirCierreCaja(double totalEfectivo, double totalTarjeta, double totalNequi, double total);
+    void imprimirCierreCaja(List<MedioPago> mediosPago, double total);
 
-    void imprimirReporteMensual(int carros, int motos, int bicicletas, double ingresos);
+    void imprimirReporteMensual(Map<String, Integer> conteoPorCategoria, double ingresos);
 
     void imprimirSaltoLinea();
 }
